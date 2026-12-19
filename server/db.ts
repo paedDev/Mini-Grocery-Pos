@@ -107,6 +107,7 @@ export function createDatabase(dbPath?: string): PosDatabase {
       name TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'General',
       unit TEXT NOT NULL DEFAULT 'pcs',
+      image_url TEXT,
       allow_decimal INTEGER NOT NULL DEFAULT 0,
       is_quick_item INTEGER NOT NULL DEFAULT 0,
       cost_price REAL NOT NULL DEFAULT 0,
@@ -237,6 +238,14 @@ export function createDatabase(dbPath?: string): PosDatabase {
     CREATE INDEX IF NOT EXISTS idx_wallet_ledger_created ON wallet_ledger(created_at);
     CREATE INDEX IF NOT EXISTS idx_utang_customer ON utang_ledger(customer_id);
   `);
+
+  // Safe migration for existing databases created before image_url was added
+  const productCols = db
+    .prepare('PRAGMA table_info(products)')
+    .all() as Array<{ name: string }>;
+  if (!productCols.some((c) => c.name === 'image_url')) {
+    db.exec('ALTER TABLE products ADD COLUMN image_url TEXT;');
+  }
 
   // Seed default settings
   const insertSetting = db.prepare(

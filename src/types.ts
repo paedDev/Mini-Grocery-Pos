@@ -12,6 +12,7 @@ export interface Product {
   name: string;
   category: string;
   unit: string;
+  image_url: string | null;
   allow_decimal: number;
   is_quick_item: number;
   cost_price: number;
@@ -46,6 +47,7 @@ export interface StockMovement {
 export interface CartItem {
   product: Product;
   qty: number;
+  unitPrice: number;
 }
 
 export interface SaleItem {

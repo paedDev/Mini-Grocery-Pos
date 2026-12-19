@@ -118,6 +118,8 @@ export function createProductsRouter(posDb: PosDatabase) {
     const barcode = rawBarcode.length > 0 ? rawBarcode : null;
     const category = String(req.body?.category ?? 'General').trim() || 'General';
     const unit = String(req.body?.unit ?? 'pcs').trim() || 'pcs';
+    const rawImage = String(req.body?.image_url ?? '').trim();
+    const imageUrl = rawImage.length > 0 ? rawImage : null;
     const allowDecimal =
       req.body?.allow_decimal !== undefined
         ? req.body.allow_decimal ? 1 : 0
@@ -150,14 +152,15 @@ export function createProductsRouter(posDb: PosDatabase) {
       const info = db
         .prepare(
           `INSERT INTO products
-            (barcode, name, category, unit, allow_decimal, is_quick_item, cost_price, selling_price, stock_qty, low_stock_threshold, is_active, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+            (barcode, name, category, unit, image_url, allow_decimal, is_quick_item, cost_price, selling_price, stock_qty, low_stock_threshold, is_active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
         )
         .run(
           barcode,
           name,
           category,
           unit,
+          imageUrl,
           allowDecimal,
           isQuickItem,
           costPrice,
@@ -218,6 +221,10 @@ export function createProductsRouter(posDb: PosDatabase) {
 
     const category = String(req.body?.category ?? existing.category).trim() || 'General';
     const unit = String(req.body?.unit ?? existing.unit).trim() || 'pcs';
+    const imageUrl =
+      req.body?.image_url === undefined
+        ? (existing.image_url as string | null) ?? null
+        : String(req.body.image_url ?? '').trim() || null;
     const allowDecimal =
       req.body?.allow_decimal !== undefined
         ? req.body.allow_decimal ? 1 : 0
@@ -249,7 +256,7 @@ export function createProductsRouter(posDb: PosDatabase) {
     const updated = transaction(() => {
       db.prepare(
         `UPDATE products
-         SET barcode = ?, name = ?, category = ?, unit = ?, allow_decimal = ?, is_quick_item = ?,
+         SET barcode = ?, name = ?, category = ?, unit = ?, image_url = ?, allow_decimal = ?, is_quick_item = ?,
              cost_price = ?, selling_price = ?, stock_qty = ?, low_stock_threshold = ?, updated_at = ?
          WHERE id = ?`
       ).run(
@@ -257,6 +264,7 @@ export function createProductsRouter(posDb: PosDatabase) {
         name,
         category,
         unit,
+        imageUrl,
         allowDecimal,
         isQuickItem,
         costPrice,
