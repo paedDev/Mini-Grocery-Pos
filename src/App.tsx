@@ -4,6 +4,9 @@ import { ReceiptModal } from './components/ReceiptModal';
 import { PosPage } from './pages/PosPage';
 import { GcashPage } from './pages/GcashPage';
 import { InventoryPage } from './pages/InventoryPage';
+import { UtangPage } from './pages/UtangPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { api } from './lib/api';
 import type { ReceiptData, StoreSettings, TabKey, WalletSummary } from './types';
 
@@ -80,24 +83,25 @@ export function App() {
         <InventoryPage onRefreshGlobal={refreshGlobal} />
       )}
 
-      {(activeTab === 'utang' ||
-        activeTab === 'dashboard' ||
-        activeTab === 'settings') && (
-        <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <h2 className="text-lg font-bold capitalize text-slate-900">
-            {activeTab} Module
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Backend API is already live — this screen will be completed in Commit 5.
-          </p>
-          <button
-            type="button"
-            onClick={() => setActiveTab('pos')}
-            className="mt-4 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            Back to Cashier (POS)
-          </button>
-        </div>
+      {activeTab === 'utang' && (
+        <UtangPage
+          settings={settings}
+          onRefreshGlobal={refreshGlobal}
+          onOpenReceipt={setActiveReceipt}
+        />
+      )}
+
+      {activeTab === 'dashboard' && (
+        <DashboardPage
+          wallets={wallets}
+          onRefreshGlobal={refreshGlobal}
+          onOpenReceipt={setActiveReceipt}
+          onNavigate={setActiveTab}
+        />
+      )}
+
+      {activeTab === 'settings' && (
+        <SettingsPage onRefreshGlobal={refreshGlobal} />
       )}
 
       <ReceiptModal

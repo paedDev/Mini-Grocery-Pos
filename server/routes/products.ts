@@ -9,18 +9,18 @@ import {
 const DECIMAL_UNITS = new Set(['kg', 'g', 'l', 'L', 'ml', 'liter', 'liters']);
 
 const DEMO_PRODUCTS = [
-  { barcode: '4807770270017', name: 'Lucky Me Pancit Canton Original', category: 'Noodles', unit: 'pack', allow_decimal: 0, is_quick_item: 1, cost_price: 12.5, selling_price: 16, stock_qty: 48, low_stock_threshold: 10 },
-  { barcode: '4807770270024', name: 'Lucky Me Pancit Canton Calamansi', category: 'Noodles', unit: 'pack', allow_decimal: 0, is_quick_item: 1, cost_price: 12.5, selling_price: 16, stock_qty: 36, low_stock_threshold: 10 },
-  { barcode: '4800016644801', name: 'C2 Green Tea Apple 355ml', category: 'Beverages', unit: 'bottle', allow_decimal: 0, is_quick_item: 1, cost_price: 16, selling_price: 22, stock_qty: 24, low_stock_threshold: 6 },
-  { barcode: '4801981116010', name: 'Coca-Cola Mismo 295ml', category: 'Beverages', unit: 'bottle', allow_decimal: 0, is_quick_item: 1, cost_price: 15, selling_price: 20, stock_qty: 30, low_stock_threshold: 8 },
-  { barcode: '4800194114509', name: 'Argentina Corned Beef 150g', category: 'Canned Goods', unit: 'can', allow_decimal: 0, is_quick_item: 0, cost_price: 36, selling_price: 44, stock_qty: 18, low_stock_threshold: 5 },
-  { barcode: '4800361390804', name: 'Bear Brand Fortified Swak 33g', category: 'Coffee & Milk', unit: 'sachet', allow_decimal: 0, is_quick_item: 1, cost_price: 11, selling_price: 14, stock_qty: 40, low_stock_threshold: 12 },
-  { barcode: '8996001600269', name: 'Kopiko Brown Coffee 27.5g', category: 'Coffee & Milk', unit: 'sachet', allow_decimal: 0, is_quick_item: 1, cost_price: 7.5, selling_price: 10, stock_qty: 50, low_stock_threshold: 15 },
-  { barcode: '4800010075014', name: 'Silver Swan Soy Sauce 385ml', category: 'Condiments', unit: 'bottle', allow_decimal: 0, is_quick_item: 0, cost_price: 21, selling_price: 27, stock_qty: 4, low_stock_threshold: 5 },
-  { barcode: '4800092110511', name: 'SkyFlakes Crackers Single', category: 'Snacks', unit: 'pack', allow_decimal: 0, is_quick_item: 0, cost_price: 6.5, selling_price: 9, stock_qty: 32, low_stock_threshold: 10 },
-  { barcode: null, name: 'Dinorado Rice (Per Kilo)', category: 'Rice & Grains', unit: 'kg', allow_decimal: 1, is_quick_item: 1, cost_price: 48, selling_price: 56, stock_qty: 25, low_stock_threshold: 5 },
-  { barcode: null, name: 'Washed Sugar (Per Kilo)', category: 'Baking & Sugar', unit: 'kg', allow_decimal: 1, is_quick_item: 1, cost_price: 68, selling_price: 80, stock_qty: 10, low_stock_threshold: 3 },
-  { barcode: null, name: 'Fresh Egg (Medium)', category: 'Fresh & Eggs', unit: 'pcs', allow_decimal: 0, is_quick_item: 1, cost_price: 7, selling_price: 9, stock_qty: 60, low_stock_threshold: 15 },
+  { barcode: '4807770270017', name: 'Lucky Me Pancit Canton Original', category: 'Noodles', unit: 'pack', image_url: '/product-images/pancit-canton-original.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 12.5, selling_price: 16, stock_qty: 48, low_stock_threshold: 10 },
+  { barcode: '4807770270024', name: 'Lucky Me Pancit Canton Calamansi', category: 'Noodles', unit: 'pack', image_url: '/product-images/pancit-canton-calamansi.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 12.5, selling_price: 16, stock_qty: 36, low_stock_threshold: 10 },
+  { barcode: '4800016644801', name: 'C2 Green Tea Apple 355ml', category: 'Beverages', unit: 'bottle', image_url: '/product-images/green-tea-apple.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 16, selling_price: 22, stock_qty: 24, low_stock_threshold: 6 },
+  { barcode: '4801981116010', name: 'Coca-Cola Mismo 295ml', category: 'Beverages', unit: 'bottle', image_url: '/product-images/cola-mismo.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 15, selling_price: 20, stock_qty: 30, low_stock_threshold: 8 },
+  { barcode: '4800194114509', name: 'Argentina Corned Beef 150g', category: 'Canned Goods', unit: 'can', image_url: '/product-images/corned-beef.jpg', allow_decimal: 0, is_quick_item: 0, cost_price: 36, selling_price: 44, stock_qty: 18, low_stock_threshold: 5 },
+  { barcode: '4800361390804', name: 'Bear Brand Fortified Swak 33g', category: 'Coffee & Milk', unit: 'sachet', image_url: '/product-images/milk-sachet.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 11, selling_price: 14, stock_qty: 40, low_stock_threshold: 12 },
+  { barcode: '8996001600269', name: 'Kopiko Brown Coffee 27.5g', category: 'Coffee & Milk', unit: 'sachet', image_url: '/product-images/coffee-sachet.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 7.5, selling_price: 10, stock_qty: 50, low_stock_threshold: 15 },
+  { barcode: '4800010075014', name: 'Silver Swan Soy Sauce 385ml', category: 'Condiments', unit: 'bottle', image_url: '/product-images/soy-sauce.jpg', allow_decimal: 0, is_quick_item: 0, cost_price: 21, selling_price: 27, stock_qty: 4, low_stock_threshold: 5 },
+  { barcode: '4800092110511', name: 'SkyFlakes Crackers Single', category: 'Snacks', unit: 'pack', image_url: '/product-images/crackers.jpg', allow_decimal: 0, is_quick_item: 0, cost_price: 6.5, selling_price: 9, stock_qty: 32, low_stock_threshold: 10 },
+  { barcode: null, name: 'Dinorado Rice (Per Kilo)', category: 'Rice & Grains', unit: 'kg', image_url: '/product-images/dinorado-rice.jpg', allow_decimal: 1, is_quick_item: 1, cost_price: 48, selling_price: 56, stock_qty: 25, low_stock_threshold: 5 },
+  { barcode: null, name: 'Washed Sugar (Per Kilo)', category: 'Baking & Sugar', unit: 'kg', image_url: '/product-images/washed-sugar.jpg', allow_decimal: 1, is_quick_item: 1, cost_price: 68, selling_price: 80, stock_qty: 10, low_stock_threshold: 3 },
+  { barcode: null, name: 'Fresh Egg (Medium)', category: 'Fresh & Eggs', unit: 'pcs', image_url: '/product-images/fresh-eggs.jpg', allow_decimal: 0, is_quick_item: 1, cost_price: 7, selling_price: 9, stock_qty: 60, low_stock_threshold: 15 },
 ];
 
 export function createProductsRouter(posDb: PosDatabase) {
@@ -374,15 +374,18 @@ export function createProductsRouter(posDb: PosDatabase) {
     const inserted = transaction(() => {
       let count = 0;
       const checkByBarcode = db.prepare(
-        'SELECT id FROM products WHERE barcode = ? AND is_active = 1'
+        'SELECT id, image_url FROM products WHERE barcode = ? AND is_active = 1'
       );
       const checkByName = db.prepare(
-        'SELECT id FROM products WHERE name = ? AND is_active = 1'
+        'SELECT id, image_url FROM products WHERE name = ? AND is_active = 1'
+      );
+      const backfillImg = db.prepare(
+        'UPDATE products SET image_url = ?, updated_at = ? WHERE id = ?'
       );
       const insertProd = db.prepare(
         `INSERT INTO products
-          (barcode, name, category, unit, allow_decimal, is_quick_item, cost_price, selling_price, stock_qty, low_stock_threshold, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+          (barcode, name, category, unit, image_url, allow_decimal, is_quick_item, cost_price, selling_price, stock_qty, low_stock_threshold, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
       );
       const insertMove = db.prepare(
         `INSERT INTO stock_movements (product_id, delta, balance_after, reason, unit_cost, note, created_at)
@@ -390,15 +393,23 @@ export function createProductsRouter(posDb: PosDatabase) {
       );
 
       for (const item of DEMO_PRODUCTS) {
-        const exists = item.barcode
-          ? checkByBarcode.get(item.barcode)
-          : checkByName.get(item.name);
-        if (exists) continue;
+        const exists = (
+          item.barcode
+            ? checkByBarcode.get(item.barcode)
+            : checkByName.get(item.name)
+        ) as { id: number; image_url: string | null } | undefined;
+        if (exists) {
+          if (!exists.image_url && item.image_url) {
+            backfillImg.run(item.image_url, now, exists.id);
+          }
+          continue;
+        }
         const info = insertProd.run(
           item.barcode,
           item.name,
           item.category,
           item.unit,
+          item.image_url,
           item.allow_decimal,
           item.is_quick_item,
           item.cost_price,
