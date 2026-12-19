@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Router } from 'express';
-import { PosDatabase, localDateString } from '../db.ts';
+import { PosDatabase, localDateString, localNowString } from '../db.ts';
 
 function getLocalLanUrls(port: number): string[] {
   const urls: string[] = [];
@@ -102,6 +102,23 @@ export function createSettingsRouter(posDb: PosDatabase, port: number) {
         // ignore cleanup error
       }
     }
+  });
+
+  router.post('/reset-transactions', (_req, res) => {
+    const now = localNowString();
+    posDb.transaction(() => {
+      db.exec(`
+        DELETE FROM utang_ledger;
+        DELETE FROM sale_items;
+        DELETE FROM sales;
+        DELETE FROM gcash_transactions;
+        DELETE FROM wallet_ledger;
+        DELETE FROM reconciliations;
+      `);
+      db.prepare('UPDATE wallets SET balance = 0, updated_at = ?').run(now);
+      db.prepare('UPDATE customers SET current_balance = 0, updated_at = ?').run(now);
+    });
+    res.json({ ok: true });
   });
 
   return router;

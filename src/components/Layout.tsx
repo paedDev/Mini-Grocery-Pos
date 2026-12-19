@@ -15,12 +15,17 @@ import {
 import type { TabKey, WalletSummary } from '../types';
 import { formatPHP } from '../lib/format';
 
+import type { StorageMode } from '../lib/api';
+
 interface LayoutProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
   storeName: string;
   wallets: WalletSummary;
   lowStockCount: number;
+  storageMode: StorageMode;
+  canInstallApp?: boolean;
+  onInstallApp?: () => void;
   children: ReactNode;
 }
 
@@ -81,6 +86,9 @@ export function Layout({
   storeName,
   wallets,
   lowStockCount,
+  storageMode,
+  canInstallApp,
+  onInstallApp,
   children,
 }: LayoutProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -107,7 +115,11 @@ export function Layout({
             </h1>
             <div className="mt-0.5 flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              <span>Offline Ready</span>
+              <span>
+                {storageMode === 'offline_browser'
+                  ? 'On-Device Offline'
+                  : 'PC Server Synced'}
+              </span>
             </div>
           </div>
         </div>
@@ -288,6 +300,16 @@ export function Layout({
                 GCash: {formatPHP(wallets.gcash_wallet)}
               </span>
             </div>
+
+            {canInstallApp && onInstallApp && (
+              <button
+                type="button"
+                onClick={onInstallApp}
+                className="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
+              >
+                Install App
+              </button>
+            )}
 
             {lowStockCount > 0 && (
               <button

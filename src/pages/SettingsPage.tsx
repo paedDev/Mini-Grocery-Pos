@@ -9,9 +9,16 @@ import {
   Store,
   Trash2,
   Wifi,
+  Upload,
+  RotateCcw,
 } from 'lucide-react';
 import type { GcashBracket, StoreSettings } from '../types';
-import { api } from '../lib/api';
+import {
+  api,
+  isForceOfflineEnabled,
+  setForceOfflineEnabled,
+  type StorageMode,
+} from '../lib/api';
 import { formatPHP, roundMoney } from '../lib/format';
 
 interface SettingsPageProps {
@@ -35,6 +42,8 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
     lanUrls: string[];
   }>({ port: 3001, localhost: 'http://localhost:3001', lanUrls: [] });
   const [dbPath, setDbPath] = useState('');
+  const [storageMode, setStorageMode] = useState<StorageMode>('offline_browser');
+  const [forceOffline, setForceOffline] = useState(isForceOfflineEnabled());
 
   const [brackets, setBrackets] = useState<GcashBracket[]>([]);
   const [overflowRate, setOverflowRate] = useState('2');
@@ -47,6 +56,8 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
 
   const loadAll = useCallback(async () => {
     try {
+      const mode = await api.getStorageMode();
+      setStorageMode(mode);
       const [sRes, bRes] = await Promise.all([
         api.getSettings(),
         api.getGcashBrackets(),
@@ -413,30 +424,128 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
           <div className="flex items-center gap-2">
             <Database className="h-5 w-5 text-emerald-600" />
             <h3 className="text-base font-bold text-slate-900">
-              Offline Database Backup
+              Offline Storage, Backup &amp; Reset
             </h3>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Save a copy of your entire store database (products, photos, sales, GCash, Utang, and balances) to a USB flash drive or folder anytime.
+            Save a full backup of your store (products, photos, sales, GCash, Utang, and balances) or restore on another phone/PC anytime.
           </p>
-          <div className="mt-3 rounded-xl bg-slate-50 p-2.5 font-mono text-[11px] text-slate-600 break-all">
-            {dbPath}
+          <div className="mt-3 rounded-xl bg-slate-50 p-2.5 font-mono text-[11px] text-slate-700 break-all">
+            Mode:{' '}
+            <strong>
+              {storageMode === 'offline_browser'
+                ? 'On-Device Offline (No Server Needed)'
+                : 'PC Local Server (SQLite)'}
+            </strong>
+            <div className="mt-0.5 text-slate-500">{dbPath}</div>
           </div>
+
+          <label className="mt-3 flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={forceOffline}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setForceOffline(next);
+                setForceOfflineEnabled(next);
+                window.location.reload();
+              }}
+              className="h-4 w-4 accent-emerald-600"
+            />
+            <span>Always use On-Device Offline Storage (no PC server required)</span>
+          </label>
+
           <div className="mt-4 flex flex-wrap gap-2">
-            <a
-              href="/api/settings/backup/sqlite"
-              className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
-            >
-              <Download className="h-4 w-4" />
-              <span>Download .sqlite Backup</span>
-            </a>
-            <a
-              href="/api/reports/export/inventory.csv"
+            {storageMode === 'server' ? (
+              <a
+                href="/api/settings/backup/sqlite"
+                className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                <Download className="h-4 w-4" />
+                <span>Download .sqlite Backup</span>
+              </a>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => api.downloadJsonBackup()}
+                  className="flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800"
+                >
+                  <Download className="h-4 w-4" />
+                  <span>Download Backup (.json)</span>
+                </button>
+                <label className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100">
+                  <Upload className="h-4 w-4" />
+                  <span>Restore Backup</span>
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      if (
+                        !window.confirm(
+                          'Restore this backup? Current on-device data will be replaced.'
+                        )
+                      ) {
+                        return;
+                      }
+                      try {
+                        await api.restoreJsonBackup(file);
+                        setMessage('Backup restored successfully!');
+                        await loadAll();
+                        onRefreshGlobal();
+                      } catch (err) {
+                        setError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Invalid backup file'
+                        );
+                      }
+                    }}
+                  />
+                </label>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => api.downloadInventoryCsv()}
               className="flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <Download className="h-4 w-4" />
               <span>Inventory CSV</span>
-            </a>
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (
+                  !window.confirm(
+                    'Reset Cash Drawer & GCash Wallet to ₱0 and clear all test sales, GCash logs, and Utang balances? Your products & photos will be kept.'
+                  )
+                ) {
+                  return;
+                }
+                try {
+                  await api.resetTransactionsOnly();
+                  setMessage(
+                    'All transactions reset and wallets set to ₱0 (products kept)!'
+                  );
+                  onRefreshGlobal();
+                } catch (err) {
+                  setError(
+                    err instanceof Error ? err.message : 'Reset failed'
+                  );
+                }
+              }}
+              className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+            >
+              <RotateCcw className="h-4 w-4" />
+              <span>Reset Transactions (Keep Products)</span>
+            </button>
           </div>
         </section>
 
@@ -444,17 +553,19 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
           <div className="flex items-center gap-2">
             <Wifi className="h-5 w-5 text-blue-600" />
             <h3 className="text-base font-bold text-slate-900">
-              Open on Phone / Tablet (Local Wi-Fi)
+              Install on Phone / Tablet (Works 100% Offline)
             </h3>
           </div>
           <p className="mt-1 text-xs text-slate-500">
-            Any phone or tablet connected to the same Wi-Fi router can open the POS using the store PC&apos;s local address (no internet required):
+            Open SariPOS once in Chrome (Android) or Safari (iPhone) and tap{' '}
+            <strong>Add to Home Screen / Install App</strong>. After installing,
+            it runs completely offline on your phone even with no PC and no internet!
           </p>
           <div className="mt-3 space-y-1.5">
             <div className="rounded-xl bg-slate-50 px-3 py-2 font-mono text-xs font-bold text-slate-800">
-              This PC: {network.localhost}
+              Current URL: {network.localhost}
             </div>
-            {network.lanUrls.length > 0 ? (
+            {network.lanUrls.length > 0 &&
               network.lanUrls.map((url) => (
                 <div
                   key={url}
@@ -462,12 +573,7 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
                 >
                   Store Wi-Fi: {url}
                 </div>
-              ))
-            ) : (
-              <div className="text-xs text-slate-400">
-                No local Wi-Fi network adapter detected right now.
-              </div>
-            )}
+              ))}
           </div>
         </section>
       </div>

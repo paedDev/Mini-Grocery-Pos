@@ -7,7 +7,7 @@ import { InventoryPage } from './pages/InventoryPage';
 import { UtangPage } from './pages/UtangPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { api } from './lib/api';
+import { api, type StorageMode } from './lib/api';
 import type { ReceiptData, StoreSettings, TabKey, WalletSummary } from './types';
 
 const DEFAULT_SETTINGS: StoreSettings = {
@@ -34,9 +34,28 @@ export function App() {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [lowStockCount, setLowStockCount] = useState(0);
   const [activeReceipt, setActiveReceipt] = useState<ReceiptData | null>(null);
+  const [storageMode, setStorageMode] = useState<StorageMode>('offline_browser');
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  async function handleInstallApp() {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    setInstallPrompt(null);
+  }
 
   const refreshGlobal = useCallback(async () => {
     try {
+      const mode = await api.getStorageMode();
+      setStorageMode(mode);
       const [wRes, sRes, pRes] = await Promise.all([
         api.getWallets(),
         api.getSettings(),
@@ -61,6 +80,9 @@ export function App() {
       storeName={settings.store_name}
       wallets={wallets}
       lowStockCount={lowStockCount}
+      storageMode={storageMode}
+      canInstallApp={Boolean(installPrompt)}
+      onInstallApp={handleInstallApp}
     >
       {activeTab === 'pos' && (
         <PosPage

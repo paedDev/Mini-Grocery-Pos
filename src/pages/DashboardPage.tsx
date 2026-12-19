@@ -293,20 +293,22 @@ export function DashboardPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/reports/export/sales.csv?from=${encodeURIComponent(fromDate)}&to=${encodeURIComponent(toDate)}`}
+          <button
+            type="button"
+            onClick={() => api.downloadSalesCsv(fromDate, toDate)}
             className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Sales CSV</span>
-          </a>
-          <a
-            href="/api/reports/export/inventory.csv"
+          </button>
+          <button
+            type="button"
+            onClick={() => api.downloadInventoryCsv()}
             className="flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
             <span>Inventory CSV</span>
-          </a>
+          </button>
         </div>
       </div>
 
