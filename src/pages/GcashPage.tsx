@@ -738,7 +738,7 @@ export function GcashPage({
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      GCash Reference No.
+                      GCash Reference No. (Optional)
                     </label>
                     <input
                       type="text"
@@ -750,13 +750,13 @@ export function GcashPage({
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      ECPay Reference No.
+                      ECPay Reference No. (Optional)
                     </label>
                     <input
                       type="text"
                       value={ecpayRefNo}
                       onChange={(e) => setEcpayRefNo(e.target.value)}
-                      placeholder="e.g. 20263089pyO7K8"
+                      placeholder="Optional"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                     />
                   </div>
