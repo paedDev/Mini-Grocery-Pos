@@ -47,11 +47,13 @@ const ELOAD_NETWORKS = ['Smart', 'TNT', 'Globe', 'TM', 'DITO', 'Other'] as const
 const ELOAD_PROMO_PRESETS = ['Regular Load', 'Go50', 'Go90', 'PowerAll 99', 'Magic Data 99'];
 
 const BILL_PRESETS: Record<BillCategory, string[]> = {
-  Electric: ['Meralco', 'Electric Coop', 'VECO', 'Davao Light'],
-  Water: ['Maynilad', 'Manila Water', 'PrimeWater', 'Water District'],
+  Electric: ['ISECO'],
+  Water: ['Water District', 'PrimeWater'],
   Internet: ['PLDT', 'Converge', 'Globe Fiber', 'Smart Bro'],
   Other: ['Home Credit', 'SSS / Pag-IBIG', 'Cable TV'],
 };
+
+const BILL_EMAIL_STORAGE_KEY = 'saripos_default_bill_email';
 
 function getTxLabel(type: ServiceTxType): string {
   if (type === 'cash_in') return 'Cash In';
@@ -113,12 +115,19 @@ export function GcashPage({
   const [eloadNetwork, setEloadNetwork] = useState<string>('Smart');
   const [eloadPromo, setEloadPromo] = useState<string>('Regular Load');
 
-  // Bills Payment fields
+  // Bills Payment fields (Ilocos default: ISECO)
   const [billCategory, setBillCategory] = useState<BillCategory>('Electric');
-  const [billerName, setBillerName] = useState<string>('Meralco');
+  const [billerName, setBillerName] = useState<string>('ISECO');
   const [accountNumber, setAccountNumber] = useState<string>('');
   const [accountName, setAccountName] = useState<string>('');
-  const [dueDate, setDueDate] = useState<string>('');
+  const [billEmail, setBillEmail] = useState<string>(() => {
+    try {
+      return localStorage.getItem(BILL_EMAIL_STORAGE_KEY) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [ecpayRefNo, setEcpayRefNo] = useState<string>('');
 
   // Quick add customer inline
   const [quickCustOpen, setQuickCustOpen] = useState(false);
@@ -253,11 +262,11 @@ export function GcashPage({
     }
     if (serviceTab === 'bills') {
       if (!billerName.trim()) {
-        setError('Please enter the biller name (e.g. Meralco or Electric Coop).');
+        setError('Please enter the biller name (e.g. ISECO).');
         return;
       }
       if (!accountNumber.trim()) {
-        setError('Please enter the account or meter number.');
+        setError('Please enter the 10-digit account number.');
         return;
       }
     }
@@ -303,9 +312,18 @@ export function GcashPage({
               : '',
         account_number: serviceTab === 'bills' ? accountNumber.trim() : '',
         account_name: serviceTab === 'bills' ? accountName.trim() : '',
-        due_date: serviceTab === 'bills' ? dueDate.trim() : '',
+        bill_email: serviceTab === 'bills' ? billEmail.trim() : '',
+        ecpay_ref_no: serviceTab === 'bills' ? ecpayRefNo.trim() : '',
         notes: notes.trim(),
       });
+
+      if (serviceTab === 'bills' && billEmail.trim()) {
+        try {
+          localStorage.setItem(BILL_EMAIL_STORAGE_KEY, billEmail.trim());
+        } catch {
+          // ignore storage quota errors
+        }
+      }
 
       playSuccessChime();
       setLastCompleted(res);
@@ -317,7 +335,7 @@ export function GcashPage({
       setGcashRefNo('');
       setAccountNumber('');
       setAccountName('');
-      setDueDate('');
+      setEcpayRefNo('');
       setNotes('');
 
       if (settings.auto_open_receipt !== 'false') {
@@ -612,7 +630,7 @@ export function GcashPage({
               </div>
             )}
 
-            {/* Bills Category & Electric / Utility Account Details */}
+            {/* Bills Category & ISECO / Utility Account Details */}
             {serviceTab === 'bills' && (
               <div className="space-y-3">
                 <div>
@@ -635,54 +653,58 @@ export function GcashPage({
                               : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                           }`}
                         >
-                          {cat}
+                          {cat === 'Electric' ? 'ISECO' : cat}
                         </button>
                       )
                     )}
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-xs font-bold text-slate-600">
-                    Biller Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={billerName}
-                    onChange={(e) => setBillerName(e.target.value)}
-                    placeholder="e.g. Meralco, Electric Coop, PLDT"
-                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
-                  />
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {BILL_PRESETS[billCategory].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        onClick={() => setBillerName(preset)}
-                        className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
-                          billerName === preset
-                            ? 'bg-cyan-100 text-cyan-900'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        {preset}
-                      </button>
-                    ))}
+                {billCategory !== 'Electric' && (
+                  <div>
+                    <label className="mb-1 block text-xs font-bold text-slate-600">
+                      Biller Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={billerName}
+                      onChange={(e) => setBillerName(e.target.value)}
+                      placeholder="Enter biller name"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold"
+                    />
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {BILL_PRESETS[billCategory].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => setBillerName(preset)}
+                          className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${
+                            billerName === preset
+                              ? 'bg-cyan-100 text-cyan-900'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-bold text-slate-600">
-                      Account / Meter # *
+                      {billCategory === 'Electric'
+                        ? 'Account Number (10-Digit) *'
+                        : 'Account Number *'}
                     </label>
                     <input
                       type="text"
                       required
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
-                      placeholder="Account or CAN number"
+                      placeholder="e.g. 0101500650"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold"
                     />
                   </div>
@@ -694,33 +716,47 @@ export function GcashPage({
                       type="text"
                       value={accountName}
                       onChange={(e) => setAccountName(e.target.value)}
-                      placeholder="Name on electric bill"
+                      placeholder="e.g. Marcelino Laranang Sr"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                     />
                   </div>
                 </div>
 
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Email (Optional — remembers last used)
+                  </label>
+                  <input
+                    type="email"
+                    value={billEmail}
+                    onChange={(e) => setBillEmail(e.target.value)}
+                    placeholder="e.g. paedstore@gmail.com"
+                    className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      Due Date (Optional)
-                    </label>
-                    <input
-                      type="date"
-                      value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-semibold text-slate-600">
-                      GCash / Payment Ref # (Optional)
+                      GCash Reference No.
                     </label>
                     <input
                       type="text"
                       value={gcashRefNo}
                       onChange={(e) => setGcashRefNo(e.target.value)}
-                      placeholder="Ref number"
+                      placeholder="e.g. 022657743"
+                      className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-600">
+                      ECPay Reference No.
+                    </label>
+                    <input
+                      type="text"
+                      value={ecpayRefNo}
+                      onChange={(e) => setEcpayRefNo(e.target.value)}
+                      placeholder="e.g. 20263089pyO7K8"
                       className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                     />
                   </div>
@@ -1251,6 +1287,7 @@ export function GcashPage({
                         'Walk-in'}
                       {tx.customer_mobile ? ` • ${tx.customer_mobile}` : ''}
                       {tx.gcash_ref_no ? ` • Ref: ${tx.gcash_ref_no}` : ''}
+                      {tx.ecpay_ref_no ? ` • ECPay: ${tx.ecpay_ref_no}` : ''}
                     </div>
                     <div className="text-[11px] text-slate-400">
                       {formatDateTime(tx.created_at)}

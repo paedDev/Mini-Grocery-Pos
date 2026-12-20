@@ -1025,6 +1025,8 @@ export const localEngine = {
     promo_or_biller?: string;
     account_number?: string;
     account_name?: string;
+    bill_email?: string;
+    ecpay_ref_no?: string;
     due_date?: string;
     notes?: string;
   }) {
@@ -1094,6 +1096,8 @@ export const localEngine = {
     const promoOrBiller = String(body.promo_or_biller ?? '').trim();
     const accountNumber = String(body.account_number ?? '').trim();
     const accountName = String(body.account_name ?? '').trim();
+    const billEmail = String(body.bill_email ?? '').trim();
+    const ecpayRefNo = String(body.ecpay_ref_no ?? '').trim();
     const dueDate = String(body.due_date ?? '').trim();
 
     const txId = nextId(state, 'gcash_transactions');
@@ -1124,6 +1128,8 @@ export const localEngine = {
       promo_or_biller: promoOrBiller,
       account_number: accountNumber,
       account_name: accountName,
+      bill_email: billEmail,
+      ecpay_ref_no: ecpayRefNo,
       due_date: dueDate,
       notes: String(body.notes ?? '').trim(),
       status: 'completed',

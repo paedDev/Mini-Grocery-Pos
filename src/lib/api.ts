@@ -342,6 +342,8 @@ export const api = {
     promo_or_biller?: string;
     account_number?: string;
     account_name?: string;
+    bill_email?: string;
+    ecpay_ref_no?: string;
     due_date?: string;
     notes?: string;
   }) =>

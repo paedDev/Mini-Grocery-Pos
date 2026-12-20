@@ -166,6 +166,9 @@ export function ReceiptModal({
           <div className="flex items-center gap-2 font-semibold text-slate-900">
             <Printer className="h-5 w-5 text-emerald-600" />
             <span>Print Slip</span>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-600">
+              {doc.appSlipNo}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <div className="flex rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-medium">

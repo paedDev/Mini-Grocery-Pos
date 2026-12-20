@@ -356,7 +356,7 @@ describe('SariPOS Backend API & Accounting Invariants', () => {
     assert.equal(w.cash_drawer, beforeCash + 53);
     assert.equal(w.gcash_wallet, beforeGcash - 50);
 
-    // 2. Electric Bill Payment (Utang): P1200 + default P20 fee -> GCash -1200, Utang +1220
+    // 2. ISECO Electric Bill Payment (Utang): P1200 + default P20 fee -> GCash -1200, Utang +1220
     const bill = await api('/api/gcash/transactions', {
       method: 'POST',
       body: {
@@ -365,17 +365,21 @@ describe('SariPOS Backend API & Accounting Invariants', () => {
         payment_method: 'utang',
         customer_id: customerId,
         service_provider: 'Electric',
-        promo_or_biller: 'Meralco',
-        account_number: '1234-5678-90',
-        account_name: 'Maria Santos',
-        due_date: '2026-12-28',
+        promo_or_biller: 'ISECO',
+        account_number: '0101500650',
+        account_name: 'Marcelino Laranang Sr',
+        bill_email: 'paedstore@gmail.com',
+        gcash_ref_no: '022657743',
+        ecpay_ref_no: '20263089pyO7K8',
       },
     });
     assert.equal(bill.status, 201);
     assert.ok(bill.data.transaction.receipt_no.startsWith('BL-'));
     assert.equal(bill.data.transaction.fee, 20);
     assert.equal(bill.data.transaction.utang_amount, 1220);
-    assert.equal(bill.data.transaction.account_number, '1234-5678-90');
+    assert.equal(bill.data.transaction.account_number, '0101500650');
+    assert.equal(bill.data.transaction.bill_email, 'paedstore@gmail.com');
+    assert.equal(bill.data.transaction.ecpay_ref_no, '20263089pyO7K8');
 
     w = (await api('/api/wallets')).data.wallets;
     assert.equal(w.cash_drawer, beforeCash + 53);

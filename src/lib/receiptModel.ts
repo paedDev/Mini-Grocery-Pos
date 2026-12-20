@@ -20,6 +20,8 @@ export interface ReceiptDetailRow {
 }
 
 export interface StructuredReceipt {
+  /** Displayed in the app/web UI only — never printed on paper. */
+  appSlipNo: string;
   shopName: string;
   address: string;
   phone: string;
@@ -73,7 +75,6 @@ export function buildStructuredReceipt(
     }
 
     const details: ReceiptDetailRow[] = [
-      { label: 'Receipt #', value: receipt.sale.receipt_no },
       { label: 'Date', value: formatDateTime(receipt.sale.created_at) },
       { label: 'Payment', value: receipt.sale.payment_method.toUpperCase() },
     ];
@@ -81,10 +82,11 @@ export function buildStructuredReceipt(
       details.push({ label: 'Customer', value: receipt.sale.customer_name });
     }
     if (receipt.sale.gcash_ref_no) {
-      details.push({ label: 'GCash Ref', value: receipt.sale.gcash_ref_no });
+      details.push({ label: 'GCash Ref No.', value: receipt.sale.gcash_ref_no });
     }
 
     return {
+      appSlipNo: receipt.sale.receipt_no,
       shopName,
       address,
       phone,
@@ -102,12 +104,10 @@ export function buildStructuredReceipt(
   if (receipt.kind === 'gcash') {
     const tx = receipt.transaction;
     let title = 'GCASH CASH IN';
+    let billFooter = footerMessage;
     const items: ReceiptLineItem[] = [];
     const totals: ReceiptTotalRow[] = [];
-    const details: ReceiptDetailRow[] = [
-      { label: 'Slip #', value: tx.receipt_no },
-      { label: 'Date', value: formatDateTime(tx.created_at) },
-    ];
+    const details: ReceiptDetailRow[] = [];
 
     if (tx.type === 'eload') {
       title = 'E-LOAD RECEIPT';
@@ -124,6 +124,7 @@ export function buildStructuredReceipt(
         label: tx.payment_method === 'utang' ? 'Charged to Utang' : 'Cash',
         amount: total,
       });
+      details.push({ label: 'Date', value: formatDateTime(tx.created_at) });
       if (tx.service_provider) {
         details.push({ label: 'Network', value: tx.service_provider });
       }
@@ -134,18 +135,14 @@ export function buildStructuredReceipt(
         details.push({ label: 'Customer', value: tx.customer_name });
       }
       if (tx.gcash_ref_no) {
-        details.push({ label: 'Ref #', value: tx.gcash_ref_no });
+        details.push({ label: 'GCash Ref No.', value: tx.gcash_ref_no });
       }
     } else if (tx.type === 'bills') {
-      title = 'BILLS PAYMENT';
-      const billerLabel = tx.promo_or_biller
-        ? tx.service_provider
-          ? `${tx.promo_or_biller} (${tx.service_provider})`
-          : tx.promo_or_biller
-        : tx.service_provider || 'Utility Bill';
-      items.push({ description: billerLabel, amount: tx.amount });
+      const biller = tx.promo_or_biller || 'ISECO';
+      title = `${biller.toUpperCase()} - BILLS PAYMENT`;
+      items.push({ description: 'Bill Amount', amount: tx.amount });
       if (tx.fee > 0) {
-        items.push({ description: 'Convenience Fee', amount: tx.fee });
+        items.push({ description: 'Fee', amount: tx.fee });
       }
       const total = tx.amount + tx.fee;
       totals.push({ label: 'Total', amount: total, emphasize: true });
@@ -153,24 +150,26 @@ export function buildStructuredReceipt(
         label: tx.payment_method === 'utang' ? 'Charged to Utang' : 'Cash',
         amount: total,
       });
-      if (tx.promo_or_biller) {
-        details.push({ label: 'Biller', value: tx.promo_or_biller });
-      }
       if (tx.account_number) {
-        details.push({ label: 'Account #', value: tx.account_number });
+        details.push({ label: 'Account No.', value: tx.account_number });
       }
       if (tx.account_name) {
         details.push({ label: 'Account Name', value: tx.account_name });
       }
-      if (tx.due_date) {
-        details.push({ label: 'Due Date', value: tx.due_date });
+      if (tx.bill_email) {
+        details.push({ label: 'Email', value: tx.bill_email });
+      }
+      details.push({ label: 'Date', value: formatDateTime(tx.created_at) });
+      if (tx.gcash_ref_no) {
+        details.push({ label: 'GCash Ref No.', value: tx.gcash_ref_no });
+      }
+      if (tx.ecpay_ref_no) {
+        details.push({ label: 'ECPay Ref No.', value: tx.ecpay_ref_no });
       }
       if (tx.customer_mobile) {
         details.push({ label: 'Mobile #', value: tx.customer_mobile });
       }
-      if (tx.gcash_ref_no) {
-        details.push({ label: 'Ref #', value: tx.gcash_ref_no });
-      }
+      billFooter = 'Payment will be posted next business day.';
     } else if (tx.type === 'cash_in') {
       title = 'GCASH CASH IN';
       items.push({ description: 'Cash In Amount', amount: tx.amount });
@@ -183,6 +182,7 @@ export function buildStructuredReceipt(
         label: tx.payment_method === 'utang' ? 'Charged to Utang' : 'Cash',
         amount: total,
       });
+      details.push({ label: 'Date', value: formatDateTime(tx.created_at) });
       if (tx.customer_name) {
         details.push({ label: 'Customer', value: tx.customer_name });
       }
@@ -190,7 +190,7 @@ export function buildStructuredReceipt(
         details.push({ label: 'Mobile #', value: tx.customer_mobile });
       }
       if (tx.gcash_ref_no) {
-        details.push({ label: 'GCash Ref', value: tx.gcash_ref_no });
+        details.push({ label: 'GCash Ref No.', value: tx.gcash_ref_no });
       }
     } else {
       title = 'GCASH CASH OUT';
@@ -209,6 +209,7 @@ export function buildStructuredReceipt(
         amount: Math.abs(tx.cash_drawer_delta),
         emphasize: true,
       });
+      details.push({ label: 'Date', value: formatDateTime(tx.created_at) });
       if (tx.customer_name) {
         details.push({ label: 'Customer', value: tx.customer_name });
       }
@@ -216,11 +217,12 @@ export function buildStructuredReceipt(
         details.push({ label: 'Mobile #', value: tx.customer_mobile });
       }
       if (tx.gcash_ref_no) {
-        details.push({ label: 'GCash Ref', value: tx.gcash_ref_no });
+        details.push({ label: 'GCash Ref No.', value: tx.gcash_ref_no });
       }
     }
 
     return {
+      appSlipNo: tx.receipt_no,
       shopName,
       address,
       phone,
@@ -230,14 +232,15 @@ export function buildStructuredReceipt(
       totals,
       details,
       footerTitle: 'THANK YOU!',
-      footerMessage,
-      barcodeValue: tx.receipt_no,
+      footerMessage: billFooter,
+      barcodeValue: tx.gcash_ref_no || tx.receipt_no,
     };
   }
 
   // Utang payment
   const barcodeCode = `UT-${receipt.payment.id}`;
   return {
+    appSlipNo: barcodeCode,
     shopName,
     address,
     phone,

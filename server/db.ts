@@ -202,6 +202,8 @@ export function createDatabase(dbPath?: string): PosDatabase {
       promo_or_biller TEXT NOT NULL DEFAULT '',
       account_number TEXT NOT NULL DEFAULT '',
       account_name TEXT NOT NULL DEFAULT '',
+      bill_email TEXT NOT NULL DEFAULT '',
+      ecpay_ref_no TEXT NOT NULL DEFAULT '',
       due_date TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'completed',
@@ -263,6 +265,8 @@ export function createDatabase(dbPath?: string): PosDatabase {
     'promo_or_biller',
     'account_number',
     'account_name',
+    'bill_email',
+    'ecpay_ref_no',
     'due_date',
   ]) {
     if (!gcashCols.some((c) => c.name === col)) {

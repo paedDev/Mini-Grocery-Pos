@@ -209,6 +209,8 @@ export function createGcashRouter(posDb: PosDatabase) {
     const promoOrBiller = String(req.body?.promo_or_biller ?? '').trim();
     const accountNumber = String(req.body?.account_number ?? '').trim();
     const accountName = String(req.body?.account_name ?? '').trim();
+    const billEmail = String(req.body?.bill_email ?? '').trim();
+    const ecpayRefNo = String(req.body?.ecpay_ref_no ?? '').trim();
     const dueDate = String(req.body?.due_date ?? '').trim();
     const notes = String(req.body?.notes ?? '').trim();
 
@@ -289,9 +291,9 @@ export function createGcashRouter(posDb: PosDatabase) {
             `INSERT INTO gcash_transactions
               (receipt_no, type, amount, fee, fee_mode, payment_method, cash_drawer_delta, gcash_wallet_delta, utang_amount,
                customer_id, customer_name, customer_mobile, gcash_ref_no,
-               service_provider, promo_or_biller, account_number, account_name, due_date,
+               service_provider, promo_or_biller, account_number, account_name, bill_email, ecpay_ref_no, due_date,
                notes, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?)`
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?)`
           )
           .run(
             receiptNo,
@@ -311,6 +313,8 @@ export function createGcashRouter(posDb: PosDatabase) {
             promoOrBiller,
             accountNumber,
             accountName,
+            billEmail,
+            ecpayRefNo,
             dueDate,
             notes,
             now
