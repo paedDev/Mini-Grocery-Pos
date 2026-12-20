@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bluetooth, Printer, X } from 'lucide-react';
+import { Printer, Share2, X } from 'lucide-react';
 import type { ReceiptData, StoreSettings } from '../types';
 import { formatDateTime, formatPHP, formatQty } from '../lib/format';
-import { buildEscPosReceiptBase64, isAndroidDevice } from '../lib/escpos';
+import { isAndroidDevice } from '../lib/escpos';
+import { renderReceiptToPngFile } from '../lib/receiptImage';
 
 interface ReceiptModalProps {
   receipt: ReceiptData | null;
@@ -37,10 +38,36 @@ export function ReceiptModal({
   const widthClass = paperWidth === '80mm' ? 'receipt-80mm max-w-[320px]' : 'receipt-58mm max-w-[240px]';
   const isAndroid = isAndroidDevice();
 
-  function handleRawBtPrint() {
+  async function handleThermerShare() {
     if (!receipt) return;
-    const base64 = buildEscPosReceiptBase64(receipt, settings, paperWidth);
-    window.location.href = `rawbt:base64,${base64}`;
+    const file = renderReceiptToPngFile(receipt, settings, paperWidth);
+    const shareData: ShareData = {
+      files: [file],
+      title: 'SariPOS Receipt',
+    };
+
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      (!navigator.canShare || navigator.canShare(shareData))
+    ) {
+      try {
+        await navigator.share(shareData);
+        return;
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+      }
+    }
+
+    // Fallback: download crisp 58mm/80mm PNG so it can be opened directly in Thermer
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
 
   return createPortal(
@@ -337,11 +364,11 @@ export function ReceiptModal({
             {isAndroid && (
               <button
                 type="button"
-                onClick={handleRawBtPrint}
+                onClick={handleThermerShare}
                 className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700"
               >
-                <Bluetooth className="h-4 w-4" />
-                <span>Bluetooth (RawBT)</span>
+                <Share2 className="h-4 w-4" />
+                <span>Print via Thermer</span>
               </button>
             )}
             <button
@@ -355,7 +382,7 @@ export function ReceiptModal({
           </div>
           {isAndroid && (
             <p className="mt-2 text-right text-[11px] text-slate-500">
-              For Bluetooth 58mm printers (POS58D), install free <strong>RawBT</strong> on Play Store and pair your printer inside RawBT.
+              Tap <strong>Print via Thermer</strong> and choose <strong>Thermer</strong> from the Share menu to print on your 58mm Bluetooth printer.
             </p>
           )}
         </div>
