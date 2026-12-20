@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X } from 'lucide-react';
+import { Bluetooth, Printer, X } from 'lucide-react';
 import type { ReceiptData, StoreSettings } from '../types';
 import { formatDateTime, formatPHP, formatQty } from '../lib/format';
+import { buildEscPosReceiptBase64, isAndroidDevice } from '../lib/escpos';
 
 interface ReceiptModalProps {
   receipt: ReceiptData | null;
@@ -34,6 +35,13 @@ export function ReceiptModal({
   if (!receipt) return null;
 
   const widthClass = paperWidth === '80mm' ? 'receipt-80mm max-w-[320px]' : 'receipt-58mm max-w-[240px]';
+  const isAndroid = isAndroidDevice();
+
+  function handleRawBtPrint() {
+    if (!receipt) return;
+    const base64 = buildEscPosReceiptBase64(receipt, settings, paperWidth);
+    window.location.href = `rawbt:base64,${base64}`;
+  }
 
   return createPortal(
     <div className="receipt-modal-portal fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
@@ -317,22 +325,39 @@ export function ReceiptModal({
           </div>
         </div>
 
-        <div className="receipt-no-print flex items-center justify-end gap-2 border-t border-slate-200 px-5 py-3.5">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Close
-          </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700"
-          >
-            <Printer className="h-4 w-4" />
-            <span>Print ({paperWidth})</span>
-          </button>
+        <div className="receipt-no-print border-t border-slate-200 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Close
+            </button>
+            {isAndroid && (
+              <button
+                type="button"
+                onClick={handleRawBtPrint}
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700"
+              >
+                <Bluetooth className="h-4 w-4" />
+                <span>Bluetooth (RawBT)</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700"
+            >
+              <Printer className="h-4 w-4" />
+              <span>Print ({paperWidth})</span>
+            </button>
+          </div>
+          {isAndroid && (
+            <p className="mt-2 text-right text-[11px] text-slate-500">
+              For Bluetooth 58mm printers (POS58D), install free <strong>RawBT</strong> on Play Store and pair your printer inside RawBT.
+            </p>
+          )}
         </div>
       </div>
     </div>,
