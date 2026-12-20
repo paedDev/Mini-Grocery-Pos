@@ -34,6 +34,8 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
     receipt_footer: '',
     auto_open_receipt: 'true',
     gcash_overflow_rate_percent: '2',
+    eload_default_fee: '3',
+    bills_default_fee: '20',
     low_stock_default_threshold: '5',
   });
   const [network, setNetwork] = useState<{
@@ -227,6 +229,39 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
                   setForm({ ...form, receipt_footer: e.target.value })
                 }
                 className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Default E-Load Markup / Fee (₱)
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                value={form.eload_default_fee ?? '3'}
+                onChange={(e) =>
+                  setForm({ ...form, eload_default_fee: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-600">
+                Default Bills Payment Convenience Fee (₱)
+              </label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                value={form.bills_default_fee ?? '20'}
+                onChange={(e) =>
+                  setForm({ ...form, bills_default_fee: e.target.value })
+                }
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold"
               />
             </div>
           </div>

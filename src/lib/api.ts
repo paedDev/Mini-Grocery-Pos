@@ -318,6 +318,8 @@ export const api = {
             txCount: number;
             cashInVolume: number;
             cashOutVolume: number;
+            eloadVolume: number;
+            billsVolume: number;
             totalFeeProfit: number;
             cashInUtangTotal: number;
           };
@@ -327,7 +329,7 @@ export const api = {
     ),
 
   createGcashTransaction: (body: {
-    type: 'cash_in' | 'cash_out';
+    type: 'cash_in' | 'cash_out' | 'eload' | 'bills';
     amount: number;
     fee?: number;
     fee_mode?: 'deduct_from_payout' | 'included_in_gcash' | 'cash';
@@ -336,6 +338,11 @@ export const api = {
     customer_name?: string;
     customer_mobile?: string;
     gcash_ref_no?: string;
+    service_provider?: string;
+    promo_or_biller?: string;
+    account_number?: string;
+    account_name?: string;
+    due_date?: string;
     notes?: string;
   }) =>
     runMode(
@@ -538,6 +545,10 @@ export const api = {
             cashInCount: number;
             cashOutVolume: number;
             cashOutCount: number;
+            eloadVolume: number;
+            eloadCount: number;
+            billsVolume: number;
+            billsCount: number;
             feeProfit: number;
             cashInUtang: number;
           };

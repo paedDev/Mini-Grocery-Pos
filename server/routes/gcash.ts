@@ -132,6 +132,8 @@ export function createGcashRouter(posDb: PosDatabase) {
           COUNT(*) as txCount,
           COALESCE(SUM(CASE WHEN g.type = 'cash_in' THEN g.amount ELSE 0 END), 0) as cashInVolume,
           COALESCE(SUM(CASE WHEN g.type = 'cash_out' THEN g.amount ELSE 0 END), 0) as cashOutVolume,
+          COALESCE(SUM(CASE WHEN g.type = 'eload' THEN g.amount ELSE 0 END), 0) as eloadVolume,
+          COALESCE(SUM(CASE WHEN g.type = 'bills' THEN g.amount ELSE 0 END), 0) as billsVolume,
           COALESCE(SUM(g.fee), 0) as totalFeeProfit,
           COALESCE(SUM(g.utang_amount), 0) as cashInUtangTotal
         FROM gcash_transactions g
@@ -145,6 +147,8 @@ export function createGcashRouter(posDb: PosDatabase) {
         txCount: Number(summary?.txCount ?? 0),
         cashInVolume: roundMoney(Number(summary?.cashInVolume ?? 0)),
         cashOutVolume: roundMoney(Number(summary?.cashOutVolume ?? 0)),
+        eloadVolume: roundMoney(Number(summary?.eloadVolume ?? 0)),
+        billsVolume: roundMoney(Number(summary?.billsVolume ?? 0)),
         totalFeeProfit: roundMoney(Number(summary?.totalFeeProfit ?? 0)),
         cashInUtangTotal: roundMoney(Number(summary?.cashInUtangTotal ?? 0)),
       },
@@ -153,8 +157,15 @@ export function createGcashRouter(posDb: PosDatabase) {
 
   router.post('/transactions', (req, res) => {
     const type = String(req.body?.type ?? '');
-    if (type !== 'cash_in' && type !== 'cash_out') {
-      res.status(400).json({ error: 'Transaction type must be cash_in or cash_out' });
+    if (
+      type !== 'cash_in' &&
+      type !== 'cash_out' &&
+      type !== 'eload' &&
+      type !== 'bills'
+    ) {
+      res.status(400).json({
+        error: 'Transaction type must be cash_in, cash_out, eload, or bills',
+      });
       return;
     }
 
@@ -166,9 +177,23 @@ export function createGcashRouter(posDb: PosDatabase) {
 
     const hasCustomFee =
       req.body?.fee !== undefined && req.body?.fee !== null && req.body?.fee !== '';
-    const fee = hasCustomFee
-      ? roundMoney(Number(req.body.fee))
-      : computeGcashBracketFee(db, amount);
+    let defaultFee = 0;
+    if (!hasCustomFee) {
+      if (type === 'eload') {
+        const row = db
+          .prepare("SELECT value FROM settings WHERE key = 'eload_default_fee'")
+          .get() as { value: string } | undefined;
+        defaultFee = roundMoney(Number(row?.value ?? 3));
+      } else if (type === 'bills') {
+        const row = db
+          .prepare("SELECT value FROM settings WHERE key = 'bills_default_fee'")
+          .get() as { value: string } | undefined;
+        defaultFee = roundMoney(Number(row?.value ?? 20));
+      } else {
+        defaultFee = computeGcashBracketFee(db, amount);
+      }
+    }
+    const fee = hasCustomFee ? roundMoney(Number(req.body.fee)) : defaultFee;
     if (!Number.isFinite(fee) || fee < 0) {
       res.status(400).json({ error: 'Fee cannot be negative' });
       return;
@@ -180,6 +205,11 @@ export function createGcashRouter(posDb: PosDatabase) {
     const customerNameInput = String(req.body?.customer_name ?? '').trim();
     const customerMobile = String(req.body?.customer_mobile ?? '').trim();
     const gcashRefNo = String(req.body?.gcash_ref_no ?? '').trim();
+    const serviceProvider = String(req.body?.service_provider ?? '').trim();
+    const promoOrBiller = String(req.body?.promo_or_biller ?? '').trim();
+    const accountNumber = String(req.body?.account_number ?? '').trim();
+    const accountName = String(req.body?.account_name ?? '').trim();
+    const dueDate = String(req.body?.due_date ?? '').trim();
     const notes = String(req.body?.notes ?? '').trim();
 
     try {
@@ -193,10 +223,16 @@ export function createGcashRouter(posDb: PosDatabase) {
         let gcashWalletDelta = 0;
         let utangAmount = 0;
 
-        if (type === 'cash_in') {
+        if (type === 'cash_in' || type === 'eload' || type === 'bills') {
+          const typeName =
+            type === 'eload'
+              ? 'E-Load'
+              : type === 'bills'
+                ? 'Bills Payment'
+                : 'GCash Cash In';
           if (rawPaymentMethod === 'utang') {
             if (!customerId) {
-              throw new Error('Customer is required for GCash Cash In on Utang');
+              throw new Error(`Customer is required for ${typeName} on Utang`);
             }
             paymentMethod = 'utang';
             feeMode = 'utang';
@@ -243,15 +279,19 @@ export function createGcashRouter(posDb: PosDatabase) {
           }
         }
 
-        const effectiveCustomerName = customerNameInput || customerRow?.name || '';
-        const receiptNo = generateReceiptNo(db, 'GC', 'gcash_transactions');
+        const effectiveCustomerName =
+          customerNameInput || accountName || customerRow?.name || '';
+        const prefix = type === 'eload' ? 'EL' : type === 'bills' ? 'BL' : 'GC';
+        const receiptNo = generateReceiptNo(db, prefix, 'gcash_transactions');
 
         const info = db
           .prepare(
             `INSERT INTO gcash_transactions
               (receipt_no, type, amount, fee, fee_mode, payment_method, cash_drawer_delta, gcash_wallet_delta, utang_amount,
-               customer_id, customer_name, customer_mobile, gcash_ref_no, notes, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?)`
+               customer_id, customer_name, customer_mobile, gcash_ref_no,
+               service_provider, promo_or_biller, account_number, account_name, due_date,
+               notes, status, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'completed', ?)`
           )
           .run(
             receiptNo,
@@ -267,16 +307,32 @@ export function createGcashRouter(posDb: PosDatabase) {
             effectiveCustomerName,
             customerMobile,
             gcashRefNo,
+            serviceProvider,
+            promoOrBiller,
+            accountNumber,
+            accountName,
+            dueDate,
             notes,
             now
           );
 
         const txId = Number(info.lastInsertRowid);
-        const refType = type === 'cash_in' ? 'gcash_cash_in' : 'gcash_cash_out';
+        const refType =
+          type === 'eload'
+            ? 'eload'
+            : type === 'bills'
+              ? 'bills_payment'
+              : type === 'cash_in'
+                ? 'gcash_cash_in'
+                : 'gcash_cash_out';
         const label =
-          type === 'cash_in'
-            ? `GCash Cash In ${receiptNo}${paymentMethod === 'utang' ? ' (Utang)' : ''}`
-            : `GCash Cash Out ${receiptNo}`;
+          type === 'eload'
+            ? `E-Load ${receiptNo}${serviceProvider ? ` (${serviceProvider})` : ''}${paymentMethod === 'utang' ? ' [Utang]' : ''}`
+            : type === 'bills'
+              ? `Bills ${receiptNo}${promoOrBiller ? ` (${promoOrBiller})` : ''}${paymentMethod === 'utang' ? ' [Utang]' : ''}`
+              : type === 'cash_in'
+                ? `GCash Cash In ${receiptNo}${paymentMethod === 'utang' ? ' (Utang)' : ''}`
+                : `GCash Cash Out ${receiptNo}`;
 
         let nextCashBalance: number | undefined;
         let nextGcashBalance: number | undefined;
@@ -331,7 +387,7 @@ export function createGcashRouter(posDb: PosDatabase) {
             utangAmount,
             nextCustomerBalance,
             txId,
-            `GCash Cash In ${receiptNo} (₱${amount.toFixed(2)} + ₱${fee.toFixed(2)} fee)`,
+            `${label} (₱${amount.toFixed(2)} + ₱${fee.toFixed(2)} fee)`,
             now
           );
 

@@ -29,6 +29,8 @@ const DEFAULT_SETTINGS: StoreSettings = {
   receipt_footer: 'Salamat po! Come again!',
   auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
+  eload_default_fee: '3',
+  bills_default_fee: '20',
   low_stock_default_threshold: '5',
 };
 
@@ -191,7 +193,7 @@ function nextId(state: LocalDbState, key: string): number {
 }
 
 function nextReceiptNo(
-  prefix: 'POS' | 'GC',
+  prefix: 'POS' | 'GC' | 'EL' | 'BL',
   existing: Array<{ receipt_no: string }>
 ): string {
   const ymd = localTodayISO().replace(/-/g, '');
@@ -991,6 +993,16 @@ export const localEngine = {
             .filter((t) => t.type === 'cash_out')
             .reduce((s, t) => s + t.amount, 0)
         ),
+        eloadVolume: roundMoney(
+          completed
+            .filter((t) => t.type === 'eload')
+            .reduce((s, t) => s + t.amount, 0)
+        ),
+        billsVolume: roundMoney(
+          completed
+            .filter((t) => t.type === 'bills')
+            .reduce((s, t) => s + t.amount, 0)
+        ),
         totalFeeProfit: roundMoney(completed.reduce((s, t) => s + t.fee, 0)),
         cashInUtangTotal: roundMoney(
           completed.reduce((s, t) => s + t.utang_amount, 0)
@@ -1000,7 +1012,7 @@ export const localEngine = {
   },
 
   async createGcashTransaction(body: {
-    type: 'cash_in' | 'cash_out';
+    type: 'cash_in' | 'cash_out' | 'eload' | 'bills';
     amount: number;
     fee?: number;
     fee_mode?: 'deduct_from_payout' | 'included_in_gcash' | 'cash';
@@ -1009,15 +1021,24 @@ export const localEngine = {
     customer_name?: string;
     customer_mobile?: string;
     gcash_ref_no?: string;
+    service_provider?: string;
+    promo_or_biller?: string;
+    account_number?: string;
+    account_name?: string;
+    due_date?: string;
     notes?: string;
   }) {
     const state = await loadState();
     const amount = roundMoney(Number(body.amount));
     if (amount <= 0) throw new Error('Amount must be greater than 0');
+    const defaultFee =
+      body.type === 'eload'
+        ? roundMoney(Number(state.settings.eload_default_fee ?? 3))
+        : body.type === 'bills'
+          ? roundMoney(Number(state.settings.bills_default_fee ?? 20))
+          : computeBracketFee(state, amount);
     const fee =
-      body.fee !== undefined
-        ? roundMoney(Number(body.fee))
-        : computeBracketFee(state, amount);
+      body.fee !== undefined ? roundMoney(Number(body.fee)) : defaultFee;
 
     const now = localNowString();
     const warnings: string[] = [];
@@ -1027,10 +1048,20 @@ export const localEngine = {
     let gcashDelta = 0;
     let utangAmount = 0;
 
-    if (body.type === 'cash_in') {
+    if (
+      body.type === 'cash_in' ||
+      body.type === 'eload' ||
+      body.type === 'bills'
+    ) {
+      const typeName =
+        body.type === 'eload'
+          ? 'E-Load'
+          : body.type === 'bills'
+            ? 'Bills Payment'
+            : 'GCash Cash In';
       if (body.payment_method === 'utang') {
         if (!body.customer_id)
-          throw new Error('Customer is required for GCash Cash In on Utang');
+          throw new Error(`Customer is required for ${typeName} on Utang`);
         paymentMethod = 'utang';
         feeMode = 'utang';
         cashDelta = 0;
@@ -1059,8 +1090,16 @@ export const localEngine = {
       : undefined;
     if (body.customer_id && !customer) throw new Error('Customer not found');
 
+    const serviceProvider = String(body.service_provider ?? '').trim();
+    const promoOrBiller = String(body.promo_or_biller ?? '').trim();
+    const accountNumber = String(body.account_number ?? '').trim();
+    const accountName = String(body.account_name ?? '').trim();
+    const dueDate = String(body.due_date ?? '').trim();
+
     const txId = nextId(state, 'gcash_transactions');
-    const receiptNo = nextReceiptNo('GC', state.gcash_transactions);
+    const prefix =
+      body.type === 'eload' ? 'EL' : body.type === 'bills' ? 'BL' : 'GC';
+    const receiptNo = nextReceiptNo(prefix, state.gcash_transactions);
     const tx: GcashTransaction = {
       id: txId,
       receipt_no: receiptNo,
@@ -1074,21 +1113,40 @@ export const localEngine = {
       utang_amount: utangAmount,
       customer_id: customer?.id ?? null,
       customer_name:
-        String(body.customer_name ?? '').trim() || customer?.name || '',
+        String(body.customer_name ?? '').trim() ||
+        accountName ||
+        customer?.name ||
+        '',
       linked_customer_name: customer?.name ?? null,
       customer_mobile: String(body.customer_mobile ?? '').trim(),
       gcash_ref_no: String(body.gcash_ref_no ?? '').trim(),
+      service_provider: serviceProvider,
+      promo_or_biller: promoOrBiller,
+      account_number: accountNumber,
+      account_name: accountName,
+      due_date: dueDate,
       notes: String(body.notes ?? '').trim(),
       status: 'completed',
       created_at: now,
     };
     state.gcash_transactions.push(tx);
 
-    const refType = body.type === 'cash_in' ? 'gcash_cash_in' : 'gcash_cash_out';
+    const refType =
+      body.type === 'eload'
+        ? 'eload'
+        : body.type === 'bills'
+          ? 'bills_payment'
+          : body.type === 'cash_in'
+            ? 'gcash_cash_in'
+            : 'gcash_cash_out';
     const label =
-      body.type === 'cash_in'
-        ? `GCash Cash In ${receiptNo}${paymentMethod === 'utang' ? ' (Utang)' : ''}`
-        : `GCash Cash Out ${receiptNo}`;
+      body.type === 'eload'
+        ? `E-Load ${receiptNo}${serviceProvider ? ` (${serviceProvider})` : ''}${paymentMethod === 'utang' ? ' [Utang]' : ''}`
+        : body.type === 'bills'
+          ? `Bills ${receiptNo}${promoOrBiller ? ` (${promoOrBiller})` : ''}${paymentMethod === 'utang' ? ' [Utang]' : ''}`
+          : body.type === 'cash_in'
+            ? `GCash Cash In ${receiptNo}${paymentMethod === 'utang' ? ' (Utang)' : ''}`
+            : `GCash Cash Out ${receiptNo}`;
 
     if (cashDelta !== 0) {
       const bal = adjustWalletInState(
@@ -1128,7 +1186,7 @@ export const localEngine = {
         payment_method: null,
         sale_id: null,
         gcash_tx_id: txId,
-        note: `GCash Cash In ${receiptNo} (₱${amount.toFixed(2)} + ₱${fee.toFixed(2)} fee)`,
+        note: `${label} (₱${amount.toFixed(2)} + ₱${fee.toFixed(2)} fee)`,
         created_at: now,
       });
     }
@@ -1671,6 +1729,18 @@ export const localEngine = {
             .reduce((s, x) => s + x.amount, 0)
         ),
         cashOutCount: gcashInRange.filter((g) => g.type === 'cash_out').length,
+        eloadVolume: roundMoney(
+          gcashInRange
+            .filter((g) => g.type === 'eload')
+            .reduce((s, x) => s + x.amount, 0)
+        ),
+        eloadCount: gcashInRange.filter((g) => g.type === 'eload').length,
+        billsVolume: roundMoney(
+          gcashInRange
+            .filter((g) => g.type === 'bills')
+            .reduce((s, x) => s + x.amount, 0)
+        ),
+        billsCount: gcashInRange.filter((g) => g.type === 'bills').length,
         feeProfit: gcashProfit,
         cashInUtang: roundMoney(
           gcashInRange.reduce((s, x) => s + x.utang_amount, 0)

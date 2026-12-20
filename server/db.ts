@@ -39,6 +39,8 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   receipt_footer: 'Salamat po! Come again!',
   auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
+  eload_default_fee: '3',
+  bills_default_fee: '20',
   low_stock_default_threshold: '5',
 };
 
@@ -196,6 +198,11 @@ export function createDatabase(dbPath?: string): PosDatabase {
       customer_name TEXT NOT NULL DEFAULT '',
       customer_mobile TEXT NOT NULL DEFAULT '',
       gcash_ref_no TEXT NOT NULL DEFAULT '',
+      service_provider TEXT NOT NULL DEFAULT '',
+      promo_or_biller TEXT NOT NULL DEFAULT '',
+      account_number TEXT NOT NULL DEFAULT '',
+      account_name TEXT NOT NULL DEFAULT '',
+      due_date TEXT NOT NULL DEFAULT '',
       notes TEXT NOT NULL DEFAULT '',
       status TEXT NOT NULL DEFAULT 'completed',
       created_at TEXT NOT NULL,
@@ -245,6 +252,24 @@ export function createDatabase(dbPath?: string): PosDatabase {
     .all() as Array<{ name: string }>;
   if (!productCols.some((c) => c.name === 'image_url')) {
     db.exec('ALTER TABLE products ADD COLUMN image_url TEXT;');
+  }
+
+  // Safe migration for existing databases created before E-Load & Bills fields were added
+  const gcashCols = db
+    .prepare('PRAGMA table_info(gcash_transactions)')
+    .all() as Array<{ name: string }>;
+  for (const col of [
+    'service_provider',
+    'promo_or_biller',
+    'account_number',
+    'account_name',
+    'due_date',
+  ]) {
+    if (!gcashCols.some((c) => c.name === col)) {
+      db.exec(
+        `ALTER TABLE gcash_transactions ADD COLUMN ${col} TEXT NOT NULL DEFAULT '';`
+      );
+    }
   }
 
   // Seed default settings
@@ -325,7 +350,7 @@ export function adjustWallet(
 
 export function generateReceiptNo(
   db: DatabaseSync,
-  prefix: 'POS' | 'GC',
+  prefix: 'POS' | 'GC' | 'EL' | 'BL',
   table: 'sales' | 'gcash_transactions',
   date = new Date()
 ): string {

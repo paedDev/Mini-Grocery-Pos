@@ -441,14 +441,23 @@ export function DashboardPage({
 
           <div className="rounded-2xl border border-blue-200 bg-white p-4 shadow-2xs">
             <div className="text-xs font-bold text-blue-700">
-              GCash Volume ({report.gcash.txCount} tx)
+              GCash, Load &amp; Bills ({report.gcash.txCount} tx)
             </div>
             <div className="mt-1 text-2xl font-extrabold text-blue-900">
-              {formatPHP(report.gcash.cashInVolume + report.gcash.cashOutVolume)}
+              {formatPHP(
+                report.gcash.cashInVolume +
+                  report.gcash.cashOutVolume +
+                  (report.gcash.eloadVolume ?? 0) +
+                  (report.gcash.billsVolume ?? 0)
+              )}
             </div>
             <div className="mt-1 text-[11px] text-slate-500">
               In {formatPHP(report.gcash.cashInVolume)} • Out{' '}
               {formatPHP(report.gcash.cashOutVolume)}
+              {(report.gcash.eloadVolume ?? 0) > 0 &&
+                ` • Load ${formatPHP(report.gcash.eloadVolume)}`}
+              {(report.gcash.billsVolume ?? 0) > 0 &&
+                ` • Bills ${formatPHP(report.gcash.billsVolume)}`}
             </div>
           </div>
 

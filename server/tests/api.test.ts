@@ -324,4 +324,82 @@ describe('SariPOS Backend API & Accounting Invariants', () => {
     const bytes = new Uint8Array(await backupRes.arrayBuffer());
     assert.ok(bytes.length > 4096, 'SQLite backup file should be non-empty');
   });
+
+  it('tracks E-Load and Electric Bills Payment (GCash-funded, Cash & Utang, and atomic void)', async () => {
+    const customers = await api('/api/customers');
+    const customerId = customers.data.customers[0].id;
+    const beforeWallets = (await api('/api/wallets')).data.wallets;
+    const beforeCash = beforeWallets.cash_drawer;
+    const beforeGcash = beforeWallets.gcash_wallet;
+    const beforeUtang = (await api(`/api/customers/${customerId}/ledger`)).data
+      .customer.current_balance;
+
+    // 1. E-Load (Cash): P50 load + default P3 fee -> Cash +53, GCash -50
+    const eload = await api('/api/gcash/transactions', {
+      method: 'POST',
+      body: {
+        type: 'eload',
+        amount: 50,
+        payment_method: 'cash',
+        service_provider: 'Smart',
+        promo_or_biller: 'Go50',
+        customer_mobile: '09171234567',
+      },
+    });
+    assert.equal(eload.status, 201);
+    assert.ok(eload.data.transaction.receipt_no.startsWith('EL-'));
+    assert.equal(eload.data.transaction.fee, 3);
+    assert.equal(eload.data.transaction.service_provider, 'Smart');
+    assert.equal(eload.data.transaction.promo_or_biller, 'Go50');
+
+    let w = (await api('/api/wallets')).data.wallets;
+    assert.equal(w.cash_drawer, beforeCash + 53);
+    assert.equal(w.gcash_wallet, beforeGcash - 50);
+
+    // 2. Electric Bill Payment (Utang): P1200 + default P20 fee -> GCash -1200, Utang +1220
+    const bill = await api('/api/gcash/transactions', {
+      method: 'POST',
+      body: {
+        type: 'bills',
+        amount: 1200,
+        payment_method: 'utang',
+        customer_id: customerId,
+        service_provider: 'Electric',
+        promo_or_biller: 'Meralco',
+        account_number: '1234-5678-90',
+        account_name: 'Maria Santos',
+        due_date: '2026-12-28',
+      },
+    });
+    assert.equal(bill.status, 201);
+    assert.ok(bill.data.transaction.receipt_no.startsWith('BL-'));
+    assert.equal(bill.data.transaction.fee, 20);
+    assert.equal(bill.data.transaction.utang_amount, 1220);
+    assert.equal(bill.data.transaction.account_number, '1234-5678-90');
+
+    w = (await api('/api/wallets')).data.wallets;
+    assert.equal(w.cash_drawer, beforeCash + 53);
+    assert.equal(w.gcash_wallet, beforeGcash - 1250);
+    let custBal = (await api(`/api/customers/${customerId}/ledger`)).data.customer
+      .current_balance;
+    assert.equal(custBal, beforeUtang + 1220);
+
+    // Report summary reflects E-Load & Bills volumes and combined service fee profit
+    const rep = (await api('/api/reports/summary')).data;
+    assert.equal(rep.gcash.eloadVolume, 50);
+    assert.equal(rep.gcash.billsVolume, 1200);
+    assert.equal(rep.gcash.feeProfit, 35 + 3 + 20);
+
+    // 3. Void the Electric Bill -> GCash and Utang reverse atomically
+    const voidBill = await api(
+      `/api/gcash/transactions/${bill.data.transaction.id}/void`,
+      { method: 'POST', body: { reason: 'Wrong CAN' } }
+    );
+    assert.equal(voidBill.status, 200);
+    w = (await api('/api/wallets')).data.wallets;
+    assert.equal(w.gcash_wallet, beforeGcash - 50);
+    custBal = (await api(`/api/customers/${customerId}/ledger`)).data.customer
+      .current_balance;
+    assert.equal(custBal, beforeUtang);
+  });
 });

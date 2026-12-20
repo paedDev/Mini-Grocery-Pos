@@ -45,8 +45,8 @@ const NAV_ITEMS: Array<{
   },
   {
     key: 'gcash',
-    label: 'GCash',
-    hint: 'Cash In & Cash Out',
+    label: 'GCash, Load & Bills',
+    hint: 'Cash In/Out, E-Load & Bills',
     icon: Smartphone,
     accent: 'bg-blue-600 text-white shadow-blue-600/20',
   },

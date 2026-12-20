@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS: StoreSettings = {
   receipt_footer: 'Salamat po! Come again!',
   auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
+  eload_default_fee: '3',
+  bills_default_fee: '20',
   low_stock_default_threshold: '5',
 };
 

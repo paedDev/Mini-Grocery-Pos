@@ -43,6 +43,10 @@ export function createReportsRouter(posDb: PosDatabase) {
           SUM(CASE WHEN type = 'cash_in' THEN 1 ELSE 0 END) as cashInCount,
           COALESCE(SUM(CASE WHEN type = 'cash_out' THEN amount ELSE 0 END), 0) as cashOutVolume,
           SUM(CASE WHEN type = 'cash_out' THEN 1 ELSE 0 END) as cashOutCount,
+          COALESCE(SUM(CASE WHEN type = 'eload' THEN amount ELSE 0 END), 0) as eloadVolume,
+          SUM(CASE WHEN type = 'eload' THEN 1 ELSE 0 END) as eloadCount,
+          COALESCE(SUM(CASE WHEN type = 'bills' THEN amount ELSE 0 END), 0) as billsVolume,
+          SUM(CASE WHEN type = 'bills' THEN 1 ELSE 0 END) as billsCount,
           COALESCE(SUM(fee), 0) as feeProfit,
           COALESCE(SUM(utang_amount), 0) as cashInUtang
          FROM gcash_transactions
@@ -134,6 +138,10 @@ export function createReportsRouter(posDb: PosDatabase) {
         cashInCount: Number(gcashRow?.cashInCount ?? 0),
         cashOutVolume: roundMoney(Number(gcashRow?.cashOutVolume ?? 0)),
         cashOutCount: Number(gcashRow?.cashOutCount ?? 0),
+        eloadVolume: roundMoney(Number(gcashRow?.eloadVolume ?? 0)),
+        eloadCount: Number(gcashRow?.eloadCount ?? 0),
+        billsVolume: roundMoney(Number(gcashRow?.billsVolume ?? 0)),
+        billsCount: Number(gcashRow?.billsCount ?? 0),
         feeProfit: gcashProfit,
         cashInUtang: roundMoney(Number(gcashRow?.cashInUtang ?? 0)),
       },

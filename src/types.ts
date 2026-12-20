@@ -96,10 +96,12 @@ export interface GcashBracket {
   sort_order?: number;
 }
 
+export type ServiceTxType = 'cash_in' | 'cash_out' | 'eload' | 'bills';
+
 export interface GcashTransaction {
   id: number;
   receipt_no: string;
-  type: 'cash_in' | 'cash_out';
+  type: ServiceTxType;
   amount: number;
   fee: number;
   fee_mode: 'cash' | 'utang' | 'deduct_from_payout' | 'included_in_gcash';
@@ -112,6 +114,11 @@ export interface GcashTransaction {
   linked_customer_name?: string | null;
   customer_mobile: string;
   gcash_ref_no: string;
+  service_provider?: string;
+  promo_or_biller?: string;
+  account_number?: string;
+  account_name?: string;
+  due_date?: string;
   notes: string;
   status: 'completed' | 'voided';
   created_at: string;
@@ -194,6 +201,8 @@ export interface StoreSettings {
   receipt_footer: string;
   auto_open_receipt: string;
   gcash_overflow_rate_percent: string;
+  eload_default_fee?: string;
+  bills_default_fee?: string;
   low_stock_default_threshold: string;
 }
 

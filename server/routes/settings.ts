@@ -55,6 +55,8 @@ export function createSettingsRouter(posDb: PosDatabase, port: number) {
       'receipt_footer',
       'auto_open_receipt',
       'gcash_overflow_rate_percent',
+      'eload_default_fee',
+      'bills_default_fee',
       'low_stock_default_threshold',
     ]);
 
