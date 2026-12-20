@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   store_phone: '0917-000-0000',
   receipt_width: '58mm',
   receipt_footer: 'Salamat po! Come again!',
-  auto_open_receipt: 'false',
+  auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
   low_stock_default_threshold: '5',
 };
@@ -92,7 +92,7 @@ function localNowString(date = new Date()): string {
 function createEmptyState(): LocalDbState {
   const now = localNowString();
   return {
-    version: 1,
+    version: 2,
     counters: {
       products: 0,
       stock_movements: 0,
@@ -150,11 +150,20 @@ async function loadState(): Promise<LocalDbState> {
       req.onerror = () => reject(req.error);
     });
     if (state && typeof state === 'object') {
-      cachedState = {
+      const merged: LocalDbState = {
         ...createEmptyState(),
         ...state,
         settings: { ...DEFAULT_SETTINGS, ...(state.settings ?? {}) },
       };
+      // One-time v1 -> v2 upgrade: auto-open print slip modal after Sale/GCash/Utang
+      if ((state.version ?? 1) < 2) {
+        merged.version = 2;
+        merged.settings.auto_open_receipt = 'true';
+        cachedState = merged;
+        await saveState(merged);
+        return cachedState;
+      }
+      cachedState = merged;
       return cachedState;
     }
   } catch {

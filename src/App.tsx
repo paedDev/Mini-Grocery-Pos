@@ -16,7 +16,7 @@ const DEFAULT_SETTINGS: StoreSettings = {
   store_phone: '',
   receipt_width: '58mm',
   receipt_footer: 'Salamat po! Come again!',
-  auto_open_receipt: 'false',
+  auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
   low_stock_default_threshold: '5',
 };

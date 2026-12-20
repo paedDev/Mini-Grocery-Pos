@@ -37,7 +37,7 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   store_phone: '0917-000-0000',
   receipt_width: '58mm',
   receipt_footer: 'Salamat po! Come again!',
-  auto_open_receipt: 'false',
+  auto_open_receipt: 'true',
   gcash_overflow_rate_percent: '2',
   low_stock_default_threshold: '5',
 };

@@ -128,6 +128,10 @@ class EscPosBuilder {
     return this.raw(ESC, 0x64, count);
   }
 
+  toBytes(): Uint8Array {
+    return new Uint8Array(this.bytes);
+  }
+
   toBase64(): string {
     let binary = '';
     for (let i = 0; i < this.bytes.length; i++) {
@@ -137,11 +141,11 @@ class EscPosBuilder {
   }
 }
 
-export function buildEscPosReceiptBase64(
+export function buildEscPosReceiptBytes(
   receipt: ReceiptData,
   settings: StoreSettings,
   paperWidth: '58mm' | '80mm'
-): string {
+): Uint8Array {
   // Standard thermal character widths: 32 cols on 58mm (48mm head), 48 cols on 80mm (72mm head)
   const cols = paperWidth === '80mm' ? 48 : 32;
   const b = new EscPosBuilder();
@@ -295,7 +299,20 @@ export function buildEscPosReceiptBase64(
   b.line('Offline POS - Non-Official');
   b.feed(3);
 
-  return b.toBase64();
+  return b.toBytes();
+}
+
+export function buildEscPosReceiptBase64(
+  receipt: ReceiptData,
+  settings: StoreSettings,
+  paperWidth: '58mm' | '80mm'
+): string {
+  const bytes = buildEscPosReceiptBytes(receipt, settings, paperWidth);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
 }
 
 export function isAndroidDevice(): boolean {

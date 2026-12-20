@@ -1,4 +1,4 @@
-const CACHE_NAME = 'saripos-offline-v3';
+const CACHE_NAME = 'saripos-offline-v4';
 
 const PRECACHE_URLS = [
   '/',

@@ -32,7 +32,7 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
     store_phone: '',
     receipt_width: '58mm',
     receipt_footer: '',
-    auto_open_receipt: 'false',
+    auto_open_receipt: 'true',
     gcash_overflow_rate_percent: '2',
     low_stock_default_threshold: '5',
   });
@@ -266,7 +266,7 @@ export function SettingsPage({ onRefreshGlobal }: SettingsPageProps) {
                 }
                 className="h-4 w-4 accent-emerald-600"
               />
-              <span>Auto-open receipt preview after every sale / GCash tx</span>
+              <span>Auto-pop up print slip after every Sale, GCash, or Utang payment</span>
             </label>
           </div>
 

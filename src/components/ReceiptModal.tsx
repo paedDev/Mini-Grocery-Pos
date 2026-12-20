@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, Share2, X } from 'lucide-react';
+import { Bluetooth, CheckCircle2, Printer, Share2, X } from 'lucide-react';
 import type { ReceiptData, StoreSettings } from '../types';
 import { formatDateTime, formatPHP, formatQty } from '../lib/format';
-import { isAndroidDevice } from '../lib/escpos';
+import { buildEscPosReceiptBytes, isAndroidDevice } from '../lib/escpos';
 import { renderReceiptToPngFile } from '../lib/receiptImage';
+import {
+  hasRememberedSerialPort,
+  isWebSerialSupported,
+  printEscPosViaWebSerial,
+} from '../lib/webSerialPrint';
 
 interface ReceiptModalProps {
   receipt: ReceiptData | null;
@@ -20,6 +25,10 @@ export function ReceiptModal({
   const [paperWidth, setPaperWidth] = useState<'58mm' | '80mm'>(
     settings.receipt_width === '80mm' ? '80mm' : '58mm'
   );
+  const [directPrinting, setDirectPrinting] = useState(false);
+  const [directStatus, setDirectStatus] = useState<string | null>(null);
+  const [directError, setDirectError] = useState<string | null>(null);
+  const [hasSerialPort, setHasSerialPort] = useState(false);
 
   useEffect(() => {
     setPaperWidth(settings.receipt_width === '80mm' ? '80mm' : '58mm');
@@ -27,16 +36,50 @@ export function ReceiptModal({
 
   useEffect(() => {
     if (!receipt) return;
+    setDirectStatus(null);
+    setDirectError(null);
     document.body.classList.add('printing-receipt');
+    if (isWebSerialSupported()) {
+      hasRememberedSerialPort().then(setHasSerialPort).catch(() => {});
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       document.body.classList.remove('printing-receipt');
+      window.removeEventListener('keydown', onKeyDown);
     };
-  }, [receipt]);
+  }, [receipt, onClose]);
 
   if (!receipt) return null;
 
   const widthClass = paperWidth === '80mm' ? 'receipt-80mm max-w-[320px]' : 'receipt-58mm max-w-[240px]';
   const isAndroid = isAndroidDevice();
+  const canDirectSerial = isWebSerialSupported();
+
+  async function handleDirectSerialPrint(forceSelectPort = false) {
+    if (!receipt) return;
+    setDirectPrinting(true);
+    setDirectError(null);
+    setDirectStatus(null);
+    try {
+      const bytes = buildEscPosReceiptBytes(receipt, settings, paperWidth);
+      await printEscPosViaWebSerial(bytes, forceSelectPort);
+      setHasSerialPort(true);
+      setDirectStatus('Printed directly to thermal printer!');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'NotFoundError') {
+        // User cancelled Chrome port picker
+        return;
+      }
+      setDirectError(
+        err instanceof Error ? err.message : 'Direct thermal print failed'
+      );
+    } finally {
+      setDirectPrinting(false);
+    }
+  }
 
   async function handleThermerShare() {
     if (!receipt) return;
@@ -353,6 +396,17 @@ export function ReceiptModal({
         </div>
 
         <div className="receipt-no-print border-t border-slate-200 px-5 py-3.5">
+          {directStatus && (
+            <div className="mb-2.5 flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{directStatus}</span>
+            </div>
+          )}
+          {directError && (
+            <div className="mb-2.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+              {directError}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               type="button"
@@ -371,15 +425,45 @@ export function ReceiptModal({
                 <span>Print via Thermer</span>
               </button>
             )}
+            {canDirectSerial && (
+              <button
+                type="button"
+                disabled={directPrinting}
+                onClick={() => handleDirectSerialPrint(false)}
+                className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-blue-700 disabled:opacity-60"
+              >
+                <Bluetooth className="h-4 w-4" />
+                <span>
+                  {directPrinting ? 'Printing...' : `Direct Thermal (${paperWidth})`}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => window.print()}
-              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700"
+              className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-emerald-700"
             >
               <Printer className="h-4 w-4" />
-              <span>Print ({paperWidth})</span>
+              <span>{canDirectSerial ? 'Browser Print' : `Print (${paperWidth})`}</span>
             </button>
           </div>
+          {canDirectSerial && (
+            <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+              <span>
+                Recommended for POS58D: pick <strong>COM5</strong> once for crisp, gap-free thermal prints.
+              </span>
+              {hasSerialPort && (
+                <button
+                  type="button"
+                  disabled={directPrinting}
+                  onClick={() => handleDirectSerialPrint(true)}
+                  className="shrink-0 font-semibold text-blue-600 hover:underline"
+                >
+                  Change Port
+                </button>
+              )}
+            </div>
+          )}
           {isAndroid && (
             <p className="mt-2 text-right text-[11px] text-slate-500">
               Tap <strong>Print via Thermer</strong> and choose <strong>Thermer</strong> from the Share menu to print on your 58mm Bluetooth printer.
